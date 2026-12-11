@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tabu - TURN testi</title>
+<style>body{font:15px system-ui;max-width:640px;margin:20px auto;padding:0 14px}pre{background:#f3f3f3;padding:10px;white-space:pre-wrap}.ok{color:#0a7a2f}.no{color:#b00020}button{font-size:16px;padding:10px 16px}</style></head>
+<body><h1>TURN testi</h1>
+<p>Bu sayfayı sorunlu olan cihazda, o internetten (ör. mobil veri) açın ve "Testi başlat"a basın.</p>
+<button id="go">Testi başlat</button><pre id="out">Hazır.</pre>
+<script>
+var out=document.getElementById("out"),L=[];
+function log(t,c){L.push((c?'<b class="'+c+'">':"")+t+(c?"</b>":""));out.innerHTML=L.join("\n")}
+function gather(servers,policy,ms){return new Promise(function(res){
+ var pc=new RTCPeerConnection({iceServers:servers,iceTransportPolicy:policy}),t={},done=false;
+ pc.createDataChannel("x");
+ function fin(){if(done)return;done=true;pc.close();res(t)}
+ pc.onicecandidate=function(e){if(!e.candidate){fin();return}var m=/ typ (\w+)/.exec(e.candidate.candidate);var k=m?m[1]:"?";t[k]=(t[k]||0)+1};
+ pc.createOffer().then(function(o){return pc.setLocalDescription(o)});setTimeout(fin,ms)})}
+function loop(servers,ms){return new Promise(function(res){
+ var a=new RTCPeerConnection({iceServers:servers,iceTransportPolicy:"relay"}),b=new RTCPeerConnection({iceServers:servers,iceTransportPolicy:"relay"}),done=false;
+ function fin(v){if(done)return;done=true;a.close();b.close();res(v)}
+ a.onicecandidate=function(e){if(e.candidate)b.addIceCandidate(e.candidate)};
+ b.onicecandidate=function(e){if(e.candidate)a.addIceCandidate(e.candidate)};
+ var dc=a.createDataChannel("t");dc.onopen=function(){fin(true)};
+ a.createOffer().then(function(o){return a.setLocalDescription(o)}).then(function(){return b.setRemoteDescription(a.localDescription)})
+ .then(function(){return b.createAnswer()}).then(function(an){return b.setLocalDescription(an)}).then(function(){return a.setRemoteDescription(b.localDescription)}).catch(function(){fin(false)});
+ setTimeout(function(){fin(false)},ms)})}
+document.getElementById("go").onclick=async function(){
+ L=[];log("Sunucudan ICE ayarları alınıyor...");
+ var j;try{j=await (await fetch("/ice")).json()}catch(e){log("/ice alınamadı: "+e,"no");return}
+ var turn=j.iceServers.filter(function(s){return [].concat(s.urls).some(function(u){return /^turns?:/.test(u)})});
+ log("STUN/TURN girdisi: "+j.iceServers.length+", TURN girdisi: "+turn.length,turn.length?"ok":"no");
+ turn.forEach(function(s){log("  TURN adresleri: "+[].concat(s.urls).join(", "))});
+ if(!turn.length){log("TURN tanımlı değil: Railway değişkenlerini kontrol edin.","no");return}
+ log("1) Yalnızca TURN ile aday toplanıyor (8 sn)...");
+ var t=await gather(j.iceServers,"relay",8000);log("   Adaylar: "+JSON.stringify(t));
+ if(!t.relay){log("   relay adayı yok: TURN'e ulaşılamıyor, kullanıcı adı/parola yanlış ya da bu ağ portu engelliyor. Sağlayıcıdan :443 ve transport=tcp adreslerini ekleyin.","no");return}
+ log("   relay adayı var, TURN kimliği kabul edildi.","ok");
+ log("2) TURN üzerinden uçtan uca bağlantı deneniyor (12 sn)...");
+ var ok=await loop(j.iceServers,12000);
+ log(ok?"   TURN üzerinden veri kanalı açıldı: TURN çalışıyor.":"   Veri kanalı açılamadı: TURN adayı var ama trafik geçmiyor.",ok?"ok":"no");
+};
+</script></body></html>
