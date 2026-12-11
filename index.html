@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tabu</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f2f33;--ink:#f4efe4;--mute:#9dbcb8;--card:#f4efe4;--cardink:#1b1b1b;--band:#d8322b;--bandink:#fff;--ok:#2f9e63;--no:#d8322b;--line:#2a5256;--btn:#f2b632;--btnink:#1b1b1b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1f22;--line:#1f4045}}
+:root[data-theme="dark"]{--bg:#0a1f22;--line:#1f4045}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:480px;margin:0 auto;padding:20px 18px 32px;display:flex;flex-direction:column;gap:18px;min-height:100vh}
+h1{font-size:3rem;font-weight:800;margin:8px 0 0;letter-spacing:-.02em}
+h2{font-size:1.6rem;margin:0;font-weight:800}
+p{margin:0;color:var(--mute);line-height:1.5}
+label{display:flex;flex-direction:column;gap:6px;font-weight:500;font-size:.95rem}
+input,select{font:inherit;font-size:1rem;padding:12px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--ink)}
+select option{color:#000}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button{font:inherit;font-weight:700;font-size:1.1rem;border:0;border-radius:14px;padding:16px;cursor:pointer;background:var(--btn);color:var(--btnink)}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.ok{background:var(--ok);color:#fff}button.no{background:var(--no);color:#fff}
+button:active{transform:scale(.97)}
+.score{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.score div{flex:1;padding:10px 12px;border-radius:12px;border:2px solid var(--line)}
+.score div.on{border-color:var(--btn)}
+.score b{display:block;font-size:1.8rem}
+.timer{font-size:2.6rem;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--btn)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--btn);width:100%;transition:width .25s linear}
+.card{background:var(--card);color:var(--cardink);border-radius:18px;overflow:hidden;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.card .w{background:var(--band);color:var(--bandink);text-align:center;font-weight:800;font-size:2.1rem;padding:22px 12px;letter-spacing:.01em;word-break:break-word}
+.card ul{list-style:none;margin:0;padding:12px 16px 18px}
+.card li{text-align:center;font-weight:700;font-size:1.3rem;padding:9px 0;border-bottom:1px solid #d8d0bf}
+.card li:last-child{border:0}
+.hide{background:var(--card);color:var(--cardink);border-radius:18px;padding:40px 20px;text-align:center;font-weight:700;font-size:1.3rem;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.big{font-size:4rem;font-weight:800;text-align:center}
+.stat{display:flex;justify-content:space-around;text-align:center;font-weight:700}
+.stat b{display:block;font-size:2rem}
+.sp{flex:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tcol{border:2px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}.tcol.on{border-color:var(--btn)}.pl{font-weight:500;word-break:break-word}.tcol button{font-size:.9rem;padding:10px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+var WORDS=[
+["Okyanus","deniz","su","mavi","gemi","dalga"],
+["Kütüphane","kitap","okumak","sessiz","ödünç","raf"],
+["Şemsiye","yağmur","açmak","ıslanmak","sap","kapatmak"],
+["Bisiklet","pedal","tekerlek","sürmek","gidon","iki"],
+["Pasta","doğum günü","mum","tatlı","dilim","kutlama"],
+["Gözlük","göz","cam","takmak","numara","görmek"],
+["Kahve","fincan","sıcak","çekirdek","içmek","Türk"],
+["Uçak","havaalanı","pilot","kanat","uçmak","bilet"],
+["Hastane","doktor","hasta","ameliyat","ambulans","hemşire"],
+["Futbol","top","gol","takım","maç","kale"],
+["Deprem","sallanmak","yer","sarsıntı","enkaz","fay"],
+["Balon","hava","şişirmek","patlamak","uçmak","renkli"],
+["Ayna","yansıma","bakmak","cam","yüz","kırılmak"],
+["Çikolata","kakao","tatlı","bar","sütlü","yemek"],
+["Telefon","aramak","cep","ekran","mesaj","şarj"],
+["Kar","kış","beyaz","yağmak","kardan adam","soğuk"],
+["Piyano","tuş","çalmak","müzik","siyah","beyaz"],
+["Köprü","nehir","geçmek","boğaz","araba","üstünden"],
+["Uyku","yatak","rüya","gece","uyumak","yorgun"],
+["Sinema","film","salon","bilet","mısır","perde"],
+["Düğün","gelin","damat","evlilik","yüzük","dans"],
+["Mum","ışık","yanmak","fitil","erimek","pasta"],
+["Müze","sergi","tarih","eser","gezmek","giriş"],
+["Çay","bardak","demlik","şeker","içmek","Rize"],
+["Saat","zaman","kol","akrep","yelkovan","kaç"],
+["Kedi","miyav","evcil","hayvan","tüy","fare"],
+["Havuz","yüzmek","su","mayo","sığ","derin"],
+["Tatil","gezi","otel","yaz","valiz","dinlenmek"],
+["Öğretmen","okul","ders","sınıf","öğrenci","tahta"],
+["Ateş","yanmak","alev","odun","sıcak","kıvılcım"],
+["Dondurma","külah","soğuk","yaz","vanilya","yalamak"],
+["Araba","direksiyon","motor","sürmek","lastik","benzin"],
+["Gökkuşağı","yağmur","renk","yedi","güneş","gök"],
+["Kütük","ağaç","odun","kesmek","orman","balta"],
+["Bavul","seyahat","valiz","tekerlek","paketlemek","yolculuk"],
+["Karpuz","yaz","kırmızı","çekirdek","kesmek","meyve"],
+["Tiyatro","sahne","oyuncu","perde","seyirci","oyun"],
+["Fotoğraf","çekmek","kamera","albüm","poz","resim"],
+["Mutfak","yemek","ocak","buzdolabı","pişirmek","tencere"],
+["Ay","gece","gökyüzü","dolunay","uydu","yıldız"],
+["Parmak","el","yüzük","beş","tırnak","baş"],
+["Pizza","İtalyan","peynir","dilim","fırın","hamur"],
+["Doktor","hasta","muayene","ilaç","hastane","beyaz önlük"],
+["Kamp","çadır","ateş","doğa","uyku tulumu","orman"],
+["Gitar","tel","çalmak","müzik","akort","şarkı"],
+["Sınav","soru","not","çalışmak","kağıt","ders"],
+["Plaj","kum","deniz","güneş","şemsiye","kıyı"],
+["Bulut","gökyüzü","yağmur","beyaz","hava","pamuk"],
+["Tren","ray","istasyon","vagon","bilet","lokomotif"],
+["Sabun","yıkamak","köpük","el","banyo","temiz"],
+["Korsan","gemi","hazine","deniz","göz bandı","papağan"]
+];
+var uid=Math.random().toString(36).slice(2,10),code,G=null,P={},me="",iv=null,seen=null,endAt=0,ending=null,peer,conns=[],hostConn=null,isHost=false;
+var app=document.getElementById("app"),TN=["Kırmızılar","Maviler"];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function idx(n){var a=[],i,j,t;for(i=0;i<n;i++)a.push(i);for(i=n-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=a[i];a[i]=a[j];a[j]=t}return a}
+function say(t){app.innerHTML='<h1>Tabu</h1><p>'+esc(t)+'</p><button id="bk">Başa dön</button>';$("bk").onclick=function(){location.reload()}}
+function bc(){var m={t:"s",G:G,P:P};conns.forEach(function(c){if(c.open)c.send(m)});render()}
+function handle(m,from){
+ if(m.t==="join"){var c=[0,0];Object.keys(P).forEach(function(k){c[P[k].team]++});if(!P[from])P[from]={name:m.name,team:c[0]<=c[1]?0:1};P[from].name=m.name}
+ else if(m.t==="team"&&P[from])P[from].team=m.team;
+ else if(m.t==="u")Object.assign(G,m.o);
+ bc();
+}
+function send(m){m.uid=uid;if(isHost)handle(m,uid);else if(hostConn&&hostConn.open)hostConn.send(m)}
+function upd(o){if(isHost){Object.assign(G,o);bc()}else{G=Object.assign({},G,o);render();send({t:"u",o:o})}}
+function start(){location.hash=code;iv=setInterval(tick,250)}
+function home(){
+ app.innerHTML='<h1>Tabu</h1><p>Herkes kendi cihazından girer. Kartı anlatıcı ve karşı takım görür, tahmin eden takım görmez.</p>'+
+ '<label>Adınız<input id="nm" maxlength="14" autocomplete="off"></label><button id="mk">Yeni oda aç</button>'+
+ '<label>Ya da oda kodu<input id="cd" maxlength="4" autocapitalize="characters" autocomplete="off" value="'+esc(location.hash.slice(1).toUpperCase().slice(0,4))+'"></label>'+
+ '<button class="ghost" id="jn">Odaya katıl</button><p id="er"></p>';
+ function nm(){var v=$("nm").value.trim();if(!v){$("er").textContent="Önce adınızı yazın.";$("nm").focus();return null}me=v;return v}
+ if(!window.Peer){$("er").textContent="Bağlantı kütüphanesi yüklenemedi. İnternetinizi kontrol edip sayfayı yenileyin."}
+ $("mk").onclick=function(){if(!nm()||!window.Peer)return;var L="ABCDEFGHJKLMNPRSTUVYZ",c="";for(var i=0;i<4;i++)c+=L[Math.floor(Math.random()*L.length)];
+  peer=new Peer("tabu-"+c);
+  peer.on("connection",function(cn){conns.push(cn);cn.on("data",function(m){handle(m,m.uid)});cn.on("open",function(){cn.send({t:"s",G:G,P:P})})});
+  peer.on("error",function(e){if(e.type==="unavailable-id")$("mk").click();else say("Oda kurulamadı ("+e.type+"). Sayfayı yenileyip tekrar deneyin.")});
+  peer.on("open",function(){isHost=true;code=c;G={host:uid,phase:"lobby",turn:0,turns:6,time:60,sc:[0,0],i:0,order:idx(WORDS.length),r:{ok:0,no:0,pass:0},left:3,t0:0};handle({t:"join",name:me},uid);start()});
+ };
+ $("jn").onclick=function(){if(!nm()||!window.Peer)return;var c=$("cd").value.trim().toUpperCase();if(c.length!==4){$("er").textContent="Oda kodu 4 harf olmalı.";return}
+  $("er").textContent="Bağlanılıyor...";peer=new Peer();
+  var tm0=setTimeout(function(){say("Odaya bağlanılamadı. Kodu ve oda sahibinin sayfasının açık olduğunu kontrol edin.")},12000);
+  peer.on("error",function(e){clearTimeout(tm0);say(e.type==="peer-unavailable"?"Bu kodla bir oda yok.":"Bağlantı sorunu ("+e.type+").")});
+  peer.on("open",function(){hostConn=peer.connect("tabu-"+c,{reliable:true});
+   hostConn.on("open",function(){clearTimeout(tm0);code=c;hostConn.send({t:"join",uid:uid,name:me});start()});
+   hostConn.on("data",function(m){if(m.t==="s"){G=m.G;P=m.P;render()}});
+   hostConn.on("close",function(){say("Oda sahibiyle bağlantı koptu.")})});
+ };
+}
+function tm(t){return Object.keys(P).filter(function(k){return P[k].team===t}).sort()}
+function R(){var cur=G.turn%2,nl=tm(cur),nar=nl[Math.floor(G.turn/2)%Math.max(nl.length,1)];return{cur:cur,nar:nar,amNar:nar===uid,host:G.host===uid,my:P[uid].team}}
+function sb(cur){return '<div class="score">'+[0,1].map(function(t){return '<div class="'+(cur===t?"on":"")+'">'+TN[t]+'<b>'+G.sc[t]+'</b></div>'}).join("")+'</div>'}
+function opts(a,v,u){return a.map(function(x){return '<option value="'+x+'"'+(x===v?" selected":"")+'>'+x+u+'</option>'}).join("")}
+function render(){
+ if(!G||!P[uid])return;
+ var r=R(),h="",ph=G.phase,c;
+ if(ph==="lobby"){
+  var ok=tm(0).length&&tm(1).length;
+  h='<h1>Oda: '+esc(code)+'</h1><p>Arkadaşlarınız aynı bağlantıyı açıp bu kodu girsin.</p><div class="teams">';
+  [0,1].forEach(function(t){h+='<div class="tcol'+(r.my===t?" on":"")+'"><b>'+TN[t]+'</b>'+tm(t).map(function(k){return '<span class="pl">'+esc(P[k].name)+(k===uid?" (siz)":"")+'</span>'}).join("")+(r.my===t?"":'<button class="ghost" data-t="'+t+'">Bu takıma geç</button>')+'</div>'});
+  h+='</div>';
+  if(r.host)h+='<div class="row"><label>Tur sayısı<select id="rn">'+opts([2,3,5],G.turns/2,"")+'</select></label><label>Süre<select id="tt">'+opts([45,60,90],G.time," sn")+'</select></label></div><div class="sp"></div><button id="sg"'+(ok?"":" disabled")+'>Oyunu başlat</button>'+(ok?"":"<p>Her takımda en az bir kişi olmalı.</p>");
+  else h+='<div class="sp"></div><p>Oyunu oda sahibi başlatır.</p>';
+  app.innerHTML=h;
+  Array.prototype.forEach.call(app.querySelectorAll("[data-t]"),function(b){b.onclick=function(){send({t:"team",team:+b.getAttribute("data-t")})}});
+  if(r.host){$("rn").onchange=function(){upd({turns:+this.value*2})};$("tt").onchange=function(){upd({time:+this.value})};$("sg").onclick=function(){upd({phase:"ready",turn:0,sc:[0,0],i:0})}}
+ }else if(ph==="ready"){
+  h=sb(r.cur)+'<div class="sp"></div><h2>Sıra: '+TN[r.cur]+'</h2><p>Anlatıcı: <b>'+esc(r.nar?P[r.nar].name:"yok")+'</b>. '+(r.amNar?"Kartı sadece sen ve karşı takım görecek. Hazır olunca başlat.":r.my===r.cur?"Anlatıcıyı dinle ve tahmin et. Kartı göremezsin.":"Kartı göreceksin. Anlatıcı yasaklı kelimeyi söylerse sesli uyar.")+'</p><div class="sp"></div>'+
+   (r.amNar?'<button id="st">Hazırım, başlat</button>':(!r.nar&&r.host?'<button id="sk">Bu turu atla</button>':""));
+  app.innerHTML=h;
+  if($("st"))$("st").onclick=function(){upd({phase:"play",t0:Date.now(),r:{ok:0,no:0,pass:0},left:3})};
+  if($("sk"))$("sk").onclick=function(){upd({phase:"summary"})};
+ }else if(ph==="play"){
+  c=WORDS[G.order[G.i%WORDS.length]];
+  h=sb(r.cur)+'<div class="timer" id="tm">'+G.time+'</div><div class="bar"><i id="br"></i></div>';
+  if(r.amNar||r.my!==r.cur)h+='<div class="card"><div class="w">'+esc(c[0].toLocaleUpperCase("tr"))+'</div><ul>'+c.slice(1).map(function(w){return '<li>'+esc(w.toLocaleUpperCase("tr"))+'</li>'}).join("")+'</ul></div>';
+  else h+='<div class="hide">Anlatıcıyı dinle ve tahmin et</div>';
+  if(r.amNar)h+='<div class="row"><button class="no" id="bn">Tabu! −1</button><button class="ghost" id="bp"'+(G.left?"":" disabled")+'>Pas ('+G.left+')</button><button class="ok" id="bo">Doğru +1</button></div>';
+  else h+='<p>'+(r.my!==r.cur?"Anlatıcı yasaklı kelimeyi söylerse sesli uyar. ":"")+'Şu ana kadar '+G.r.ok+' doğru, '+G.r.no+' tabu.</p>';
+  app.innerHTML=h;
+  if(r.amNar){$("bn").onclick=function(){act("no")};$("bo").onclick=function(){act("ok")};$("bp").onclick=function(){act("pass")}}
+  tick();
+ }else if(ph==="summary"){
+  var done=G.turn+1>=G.turns;
+  h=sb(r.cur)+'<h2>Süre doldu: '+TN[r.cur]+'</h2><div class="stat"><div><b>'+G.r.ok+'</b>doğru</div><div><b>'+G.r.no+'</b>tabu</div><div><b>'+G.r.pass+'</b>pas</div></div><div class="sp"></div>'+
+   (r.host||r.amNar?'<button id="nx">'+(done?"Sonucu gör":"Sıradaki takım")+'</button>':"<p>Oda sahibi oyunu devam ettirecek.</p>");
+  app.innerHTML=h;
+  if($("nx"))$("nx").onclick=function(){done?upd({phase:"final"}):upd({phase:"ready",turn:G.turn+1})};
+ }else{
+  var a=G.sc[0],b=G.sc[1];
+  h='<div class="sp"></div><h2 style="text-align:center">'+(a===b?"Berabere!":TN[a>b?0:1]+" kazandı!")+'</h2>'+sb(-1)+'<div class="sp"></div>'+(r.host?'<button id="ag">Yeni oyun</button>':"<p>Yeni oyunu oda sahibi başlatır.</p>");
+  app.innerHTML=h;
+  if($("ag"))$("ag").onclick=function(){upd({phase:"lobby",sc:[0,0],turn:0,i:0})};
+ }
+}
+function act(k){
+ if(k==="pass"&&!G.left)return;
+ var r={ok:G.r.ok,no:G.r.no,pass:G.r.pass},sc=G.sc.slice(),cur=G.turn%2,left=G.left;
+ if(k==="ok"){r.ok++;sc[cur]++}else if(k==="no"){r.no++;sc[cur]--}else{r.pass++;left--}
+ G=Object.assign({},G,{r:r,sc:sc,left:left,i:G.i+1});
+ render();
+ upd({r:r,sc:sc,left:left,i:G.i});
+}
+function tick(){
+ if(!G||!P[uid]||G.phase!=="play")return;
+ if(seen!==G.t0){seen=G.t0;endAt=Date.now()+G.time*1000}
+ var ms=endAt-Date.now(),l=Math.max(0,Math.ceil(ms/1000)),t=$("tm"),b=$("br"),r=R();
+ if(t){t.textContent=l;t.className="timer"+(l<=10?" low":"")}
+ if(b)b.style.width=Math.max(0,ms/(G.time*10))+"%";
+ if(ms<=0&&ending!==G.t0&&(r.amNar||(r.host&&ms<-4000))){ending=G.t0;upd({phase:"summary"})}
+}
+home();
+</script>
+</body>
+</html>
