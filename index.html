@@ -140,13 +140,16 @@ function home(){
  }
  $("jn").onclick=function(){if(!nm()||!window.Peer)return;var c=$("cd").value.trim().toUpperCase();if(c.length!==4){$("er").textContent="Oda kodu 4 harf olmalı.";return}
   $("er").textContent="Bağlanılıyor...";withIce(function(){joinRoom(c)})};
- function joinRoom(c){peer=new Peer(undefined,PO);
-  var tm0=setTimeout(function(){say("Odaya bağlanılamadı (zaman aşımı). Kodu ve oda sahibinin sayfasının açık olduğunu kontrol edin. Farklı ağlardaysanız TURN sunucusu gerekebilir.")},20000);
+ function joinRoom(c){peer=new Peer(undefined,PO);var dg={c:{},s:"-",sig:"-"};
+  function dgt(){return " [aday: "+(Object.keys(dg.c).map(function(k){return k+"="+dg.c[k]}).join(",")||"yok")+"; ice: "+dg.s+"; sinyal: "+dg.sig+"]"}
+  var tm0=setTimeout(function(){say("Odaya bağlanılamadı (zaman aşımı). Kodu ve oda sahibinin sayfasının açık olduğunu kontrol edin."+dgt())},20000);
   peer.on("error",function(e){clearTimeout(tm0);say(e.type==="peer-unavailable"?"Bu kodla bir oda yok.":"Bağlantı sorunu ("+e.type+").")});
-  peer.on("open",function(){hostConn=peer.connect("tabu-"+c,{reliable:true});
+  peer.on("open",function(){dg.sig="açık";hostConn=peer.connect("tabu-"+c,{reliable:true});
+   var pc=hostConn.peerConnection;if(pc){pc.addEventListener("icecandidate",function(e){if(e.candidate){var t=e.candidate.type||(/ typ (\w+)/.exec(e.candidate.candidate)||[])[1]||"?";dg.c[t]=(dg.c[t]||0)+1}});
+    pc.addEventListener("iceconnectionstatechange",function(){dg.s=pc.iceConnectionState})}
    hostConn.on("open",function(){clearTimeout(tm0);code=c;hostConn.send({t:"join",uid:uid,name:me});start()});
    hostConn.on("data",function(m){if(m.t==="s"){G=m.G;P=m.P;render()}});
-   hostConn.on("error",function(e){clearTimeout(tm0);say("Odaya bağlanılamadı ("+(e&&e.type||"hata")+").")});
+   hostConn.on("error",function(e){clearTimeout(tm0);say("Odaya bağlanılamadı ("+(e&&e.type||"hata")+")."+dgt())});
    hostConn.on("close",function(){say("Oda sahibiyle bağlantı koptu.")})});
  }
 }
