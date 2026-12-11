@@ -105,6 +105,9 @@ var WORDS=[
 ["Korsan","gemi","hazine","deniz","göz bandı","papağan"]
 ];
 var PO=/^https?:$/.test(location.protocol)&&!/^(file)/.test(location.protocol)?{host:location.hostname,port:location.port||(location.protocol==="https:"?443:80),path:"/peerjs",secure:location.protocol==="https:"}:{};
+var ICE=null;
+function withIce(cb){if(ICE||!PO.host)return cb();var d=false,f=function(){if(!d){d=true;cb()}};setTimeout(f,3000);
+ fetch("/ice").then(function(r){return r.json()}).then(function(j){ICE=j;PO.config={iceServers:j.iceServers};f()}).catch(f)}
 var uid=Math.random().toString(36).slice(2,10),code,G=null,P={},me="",iv=null,seen=null,endAt=0,ending=null,peer,conns=[],hostConn=null,isHost=false;
 var app=document.getElementById("app"),TN=["Kırmızılar","Maviler"];
 function $(i){return document.getElementById(i)}
@@ -128,21 +131,24 @@ function home(){
  '<button class="ghost" id="jn">Odaya katıl</button><p id="er"></p>';
  function nm(){var v=$("nm").value.trim();if(!v){$("er").textContent="Önce adınızı yazın.";$("nm").focus();return null}me=v;return v}
  if(!window.Peer){$("er").textContent="Bağlantı kütüphanesi yüklenemedi. İnternetinizi kontrol edip sayfayı yenileyin."}
- $("mk").onclick=function(){if(!nm()||!window.Peer)return;var L="ABCDEFGHJKLMNPRSTUVYZ",c="";for(var i=0;i<4;i++)c+=L[Math.floor(Math.random()*L.length)];
+ $("mk").onclick=function(){if(!nm()||!window.Peer)return;withIce(mkRoom)};
+ function mkRoom(){var L="ABCDEFGHJKLMNPRSTUVYZ",c="";for(var i=0;i<4;i++)c+=L[Math.floor(Math.random()*L.length)];
   peer=new Peer("tabu-"+c,PO);
   peer.on("connection",function(cn){conns.push(cn);cn.on("data",function(m){handle(m,m.uid)});cn.on("open",function(){cn.send({t:"s",G:G,P:P})})});
   peer.on("error",function(e){if(e.type==="unavailable-id")$("mk").click();else say("Oda kurulamadı ("+e.type+"). Sayfayı yenileyip tekrar deneyin.")});
   peer.on("open",function(){isHost=true;code=c;G={host:uid,phase:"lobby",turn:0,turns:6,time:60,sc:[0,0],i:0,order:idx(WORDS.length),r:{ok:0,no:0,pass:0},left:3,t0:0};handle({t:"join",name:me},uid);start()});
- };
+ }
  $("jn").onclick=function(){if(!nm()||!window.Peer)return;var c=$("cd").value.trim().toUpperCase();if(c.length!==4){$("er").textContent="Oda kodu 4 harf olmalı.";return}
-  $("er").textContent="Bağlanılıyor...";peer=new Peer(undefined,PO);
-  var tm0=setTimeout(function(){say("Odaya bağlanılamadı. Kodu ve oda sahibinin sayfasının açık olduğunu kontrol edin.")},12000);
+  $("er").textContent="Bağlanılıyor...";withIce(function(){joinRoom(c)})};
+ function joinRoom(c){peer=new Peer(undefined,PO);
+  var tm0=setTimeout(function(){say("Odaya bağlanılamadı (zaman aşımı). Kodu ve oda sahibinin sayfasının açık olduğunu kontrol edin. Farklı ağlardaysanız TURN sunucusu gerekebilir.")},20000);
   peer.on("error",function(e){clearTimeout(tm0);say(e.type==="peer-unavailable"?"Bu kodla bir oda yok.":"Bağlantı sorunu ("+e.type+").")});
   peer.on("open",function(){hostConn=peer.connect("tabu-"+c,{reliable:true});
    hostConn.on("open",function(){clearTimeout(tm0);code=c;hostConn.send({t:"join",uid:uid,name:me});start()});
    hostConn.on("data",function(m){if(m.t==="s"){G=m.G;P=m.P;render()}});
+   hostConn.on("error",function(e){clearTimeout(tm0);say("Odaya bağlanılamadı ("+(e&&e.type||"hata")+").")});
    hostConn.on("close",function(){say("Oda sahibiyle bağlantı koptu.")})});
- };
+ }
 }
 function tm(t){return Object.keys(P).filter(function(k){return P[k].team===t}).sort()}
 function R(){var cur=G.turn%2,nl=tm(cur),nar=nl[Math.floor(G.turn/2)%Math.max(nl.length,1)];return{cur:cur,nar:nar,amNar:nar===uid,host:G.host===uid,my:P[uid].team}}
