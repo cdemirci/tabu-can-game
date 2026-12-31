@@ -178,7 +178,11 @@ function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function idx(n){var a=[],i,j,t;for(i=0;i<n;i++)a.push(i);for(i=n-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=a[i];a[i]=a[j];a[j]=t}return a}
 function say(t){app.innerHTML='<h1>Tabu</h1><p>'+esc(t)+'</p><button id="bk">Başa dön</button>';$("bk").onclick=function(){location.reload()}}
-function bc(){var m={t:"s",G:G,P:P};conns.forEach(function(c){if(c.open)c.send(m)});render()}
+function bc(){
+ if(G&&G.i>=G.order.length){var o=idx(WORDS.length),last=G.order[G.order.length-1];
+  if(o[0]===last){var j=1+Math.floor(Math.random()*(o.length-1)),t=o[0];o[0]=o[j];o[j]=t}
+  G.order=o;G.i=0}
+ var m={t:"s",G:G,P:P};conns.forEach(function(c){if(c.open)c.send(m)});render()}
 function narOf(){var cur=G.turn%2,nl=tm(cur);return nl[(Math.floor(G.turn/2)+((G.off||[0,0])[cur]||0))%Math.max(nl.length,1)]}
 function handle(m,from){
  if(m.t==="join"){var c=[0,0];Object.keys(P).forEach(function(k){c[P[k].team]++});if(!P[from])P[from]={name:m.name,team:c[0]<=c[1]?0:1};P[from].name=m.name}
@@ -259,7 +263,7 @@ function render0(){
   else h+='<div class="sp"></div><p>Oyunu oda sahibi başlatır.</p>';
   app.innerHTML=h;
   Array.prototype.forEach.call(app.querySelectorAll("[data-t]"),function(b){b.onclick=function(){send({t:"team",team:+b.getAttribute("data-t")})}});
-  if(r.host){$("rn").onchange=function(){upd({turns:+this.value*2})};$("tt").onchange=function(){upd({time:+this.value})};$("sg").onclick=function(){upd({phase:"ready",turn:0,sc:[0,0],i:0,off:[0,0]})}}
+  if(r.host){$("rn").onchange=function(){upd({turns:+this.value*2})};$("tt").onchange=function(){upd({time:+this.value})};$("sg").onclick=function(){upd({phase:"ready",turn:0,sc:[0,0],off:[0,0]})}}
  }else if(ph==="ready"){
   h=sb(r.cur)+'<div class="sp"></div><h2>Sıra: '+TN[r.cur]+'</h2><p>Anlatıcı: <b>'+esc(r.nar?P[r.nar].name:"yok")+'</b>. '+(r.amNar?"Kartı sadece sen ve karşı takım görecek. Hazır olunca başlat.":r.my===r.cur?"Anlatıcıyı dinle ve tahmin et. Kartı göremezsin.":"Kartı göreceksin. Anlatıcı yasaklı kelimeyi söylerse sesli uyar.")+'</p><div class="sp"></div>'+
    (r.amNar?'<button id="st">Hazırım, başlat</button>'+(tm(r.cur).length>1?'<button class="ghost" id="ps">Anlatmak istemiyorum, sırayı sonrakine ver</button>':""):(!r.nar&&r.host?'<button id="sk">Bu turu atla</button>':""));
@@ -268,7 +272,7 @@ function render0(){
   if($("sk"))$("sk").onclick=function(){upd({phase:"summary"})};
   if($("ps"))$("ps").onclick=function(){send({t:"skip"})};
  }else if(ph==="play"){
-  c=WORDS[G.order[G.i%WORDS.length]];
+  c=WORDS[G.order[G.i%G.order.length]];
   h=sb(r.cur)+'<div class="timer" id="tm">'+G.time+'</div><div class="bar"><i id="br"></i></div>';
   if(r.amNar||r.my!==r.cur)h+='<div class="card"><div class="w">'+esc(c[0].toLocaleUpperCase("tr"))+'</div><ul>'+c.slice(1).map(function(w){return '<li>'+esc(w.toLocaleUpperCase("tr"))+'</li>'}).join("")+'</ul></div>';
   else h+='<div class="hide">Anlatıcıyı dinle ve tahmin et</div>';
@@ -287,7 +291,7 @@ function render0(){
   var a=G.sc[0],b=G.sc[1];
   h='<div class="sp"></div><h2 style="text-align:center">'+(a===b?"Berabere!":TN[a>b?0:1]+" kazandı!")+'</h2>'+sb(-1)+'<div class="sp"></div>'+(r.host?'<button id="ag">Yeni oyun</button>':"<p>Yeni oyunu oda sahibi başlatır.</p>");
   app.innerHTML=h;
-  if($("ag"))$("ag").onclick=function(){upd({phase:"lobby",sc:[0,0],turn:0,i:0,off:[0,0]})};
+  if($("ag"))$("ag").onclick=function(){upd({phase:"lobby",sc:[0,0],turn:0,off:[0,0]})};
  }
 }
 function act(k){
@@ -304,7 +308,7 @@ function tick(){
  var ms=endAt-Date.now(),l=Math.max(0,Math.ceil(ms/1000)),t=$("tm"),b=$("br"),r=R();
  if(t){t.textContent=l;t.className="timer"+(l<=10?" low":"")}
  if(b)b.style.width=Math.max(0,ms/(G.time*10))+"%";
- if(ms<=0&&ending!==G.t0&&(r.amNar||(r.host&&ms<-4000))){ending=G.t0;upd({phase:"summary"})}
+ if(ms<=0&&ending!==G.t0&&(r.amNar||(r.host&&ms<-4000))){ending=G.t0;upd({phase:"summary",i:G.i+1})}
 }
 home();
 </script>
